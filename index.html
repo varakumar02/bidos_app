@@ -712,8 +712,10 @@ function openTypeSheet(){
 }
 
 const SHOW_APP_BUTTONS = true; // PhonePe/GPay/Paytm links are declined by the apps for personal UPI IDs ("UPI risk policy"); turn on only with a merchant UPI setup
-function upiParams(amount, note){
-  return new URLSearchParams({pa:UPI_ID, pn:UPI_NAME, am:amount.toFixed(2), cu:"INR", tn:note}).toString().replace(/\+/g,"%20");
+function upiParams(amount, note, tr){
+  const q = {pa:UPI_ID, pn:UPI_NAME, am:amount.toFixed(2), cu:"INR", tn:note, mc:"5814"};
+  if(tr) q.tr = tr; // unique reference per order; merchant VPAs are usually declined without it
+  return new URLSearchParams(q).toString().replace(/\+/g,"%20");
 }
 const UA = navigator.userAgent;
 const IS_ANDROID = /Android/i.test(UA);
@@ -776,9 +778,10 @@ function openPaySheet(type){
     const a = e.target.closest("a.pay-opt");
     if(a){ e.preventDefault();
       const o = makeOrder(type, a.dataset.app, "awaiting");
-      armPay(type, a.dataset.app); curPay = {type, app:a.dataset.app, list:L[a.dataset.key]};
+      const LL = appLinks(upiParams(total, note, o.id)); // rebuild links with this order's id as tr
+      armPay(type, a.dataset.app); curPay = {type, app:a.dataset.app, list:LL[a.dataset.key]};
       if(db){ db.collection("orders").doc(o.id).set(o).catch(err => { const m = layer.querySelector(".wait-msg"); if(m){ m.textContent = "Could not reach the shop system: "+(err.code||"error"); m.style.color = "var(--chili,#C2412D)"; } }); lsPend(o.id); }
-      openWait(o); launchApp(L[a.dataset.key]); return; }
+      openWait(o); launchApp(LL[a.dataset.key]); return; }
     const b = e.target.closest("button"); if(!b) return;
     if(b.dataset.close!==undefined) return closeLayer();
   };
